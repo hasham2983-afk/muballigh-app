@@ -7,10 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-// ============================================================================
-// إعدادات السيرفر السحابي المجاني (Supabase)
-// الصق رابط مشروعك ومفتاح Anon Key هنا قبل البناء النهائي لتوزيع التطبيق للطلاب
-// ============================================================================
 const String kDefaultSupabaseUrl = 'YOUR_SUPABASE_URL';
 const String kDefaultSupabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
 
@@ -19,9 +15,6 @@ void main() {
   runApp(const MuballighApp());
 }
 
-// ============================================================================
-// الألوان والهوية البصرية
-// ============================================================================
 class AppColors {
   static const Color primary = Color(0xFF0F4C5C);
   static const Color primaryLight = Color(0xFF1B748B);
@@ -35,13 +28,10 @@ class AppColors {
   static const Color textMuted = Color(0xFF5C6B73);
 }
 
-// ============================================================================
-// النماذج (Models)
-// ============================================================================
 class UserProfile {
   final String id;
   final String name;
-  final String role; // 'doctor', 'rep', 'student'
+  final String role;
   final String phone;
 
   UserProfile({
@@ -122,7 +112,7 @@ class AnnouncementModel {
   final String senderRole;
   final String body;
   final bool isUrgent;
-  final String source; // 'online', 'sms', 'local'
+  final String source;
   final String createdAtIso;
   final int ackCount;
 
@@ -188,9 +178,6 @@ class AnnouncementModel {
   }
 }
 
-// ============================================================================
-// أدوات مساعدة
-// ============================================================================
 String _generateId(String prefix) {
   final rnd = Random();
   final numPart = 1000 + rnd.nextInt(8999);
@@ -279,9 +266,6 @@ Future<bool> openNativeSms({
   }
 }
 
-// ============================================================================
-// خدمة التخزين المحلي + المزامنة السحابية (Offline-First Engine)
-// ============================================================================
 class AppRepository {
   static const _kProfile = 'muballigh_profile_v1';
   static const _kChannels = 'muballigh_channels_v1';
@@ -597,9 +581,6 @@ class AppRepository {
   }
 }
 
-// ============================================================================
-// التطبيق الرئيسي
-// ============================================================================
 class MuballighApp extends StatefulWidget {
   const MuballighApp({super.key});
 
@@ -662,9 +643,6 @@ class _MuballighAppState extends State<MuballighApp> {
   }
 }
 
-// ============================================================================
-// شاشة التسجيل الأولي
-// ============================================================================
 class OnboardingScreen extends StatefulWidget {
   final AppRepository repo;
   final VoidCallback onFinished;
@@ -861,9 +839,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-// ============================================================================
-// الشاشة الرئيسية (قائمة الكروبات / القنوات)
-// ============================================================================
 class HomeScreen extends StatefulWidget {
   final AppRepository repo;
   final VoidCallback onProfileChanged;
@@ -1490,9 +1465,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ============================================================================
-// شاشة القناة والتبليغات
-// ============================================================================
 class ChannelFeedScreen extends StatefulWidget {
   final AppRepository repo;
   final ChannelModel channel;
@@ -1554,376 +1526,4 @@ class _ChannelFeedScreenState extends State<ChannelFeedScreen> {
             MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'نشر تبليغ جديد',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: bodyCtrl,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    hintText: 'اكتب نص التبليغ هنا (موعد امتحان، تأجيل محاضرة...)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'تبليغ عاجل / طارئ 🔴',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: const Text('يظهر بتمييز أحمر بارز لكل الطلاب'),
-                  value: isUrgent,
-                  onChanged: (v) => setModalState(() => isUrgent = v),
-                ),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText:
-                        'رقم المستلم عند إرسال SMS (مثلاً رقم الممثل - اختياري)',
-                    prefixIcon: Icon(Icons.phone_android),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          final text = bodyCtrl.text.trim();
-                          if (text.isEmpty) return;
-                          final msg = AnnouncementModel(
-                            id: _generateId('M'),
-                            channelCode: widget.channel.code,
-                            senderName: widget.repo.profile!.name,
-                            senderRole: widget.repo.profile!.role,
-                            body: text,
-                            isUrgent: isUrgent,
-                            source: 'local',
-                            createdAtIso: DateTime.now().toIso8601String(),
-                          );
-                          final sentOnline = await widget.repo
-                              .addAnnouncement(msg, tryUploadOnline: true);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (mounted) {
-                            setState(() {});
-                            _showSnack(
-                              sentOnline
-                                  ? 'تم نشر التبليغ للجميع بالإنترنت 🌐'
-                                  : 'لا يوجد إنترنت — تم حفظه محلياً ويمكنك إرساله SMS',
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.cloud_upload_outlined),
-                        label: const Text('نشر بالنت 🌐'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          final text = bodyCtrl.text.trim();
-                          if (text.isEmpty) return;
-                          final msg = AnnouncementModel(
-                            id: _generateId('M'),
-                            channelCode: widget.channel.code,
-                            senderName: widget.repo.profile!.name,
-                            senderRole: widget.repo.profile!.role,
-                            body: text,
-                            isUrgent: isUrgent,
-                            source: 'sms',
-                            createdAtIso: DateTime.now().toIso8601String(),
-                          );
-                          await widget.repo
-                              .addAnnouncement(msg, tryUploadOnline: false);
-                          final opened = await openNativeSms(
-                            body: msg.toSmsFormat(),
-                            phoneNumber: phoneCtrl.text,
-                          );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (mounted) {
-                            setState(() {});
-                            if (!opened) {
-                              await Clipboard.setData(
-                                ClipboardData(text: msg.toSmsFormat()),
-                              );
-                              _showSnack(
-                                'تم نسخ نص رسالة الـ SMS للحافظة لإرسالها يدوياً',
-                              );
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.sms_rounded),
-                        label: const Text('بدون نت (SMS)'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final items = widget.repo.getChannelAnnouncements(widget.channel.code);
-    final canPost = widget.repo.profile?.canManage == true;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.channel.name,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-            ),
-            Text(
-              'كود القناة: ${widget.channel.code}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'نسخ كود الدعوة',
-            icon: const Icon(Icons.share_outlined),
-            onPressed: _copyInvite,
-          ),
-          IconButton(
-            tooltip: 'مزامنة',
-            icon: _syncing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.refresh_rounded),
-            onPressed: _syncing ? null : _sync,
-          ),
-          PopupMenuButton<String>(
-            onSelected: (val) async {
-              if (val == 'leave') {
-                await widget.repo.leaveChannel(widget.channel.code);
-                if (context.mounted) Navigator.pop(context);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'leave',
-                child: Text('مغادرة القناة'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: canPost
-          ? FloatingActionButton.extended(
-              onPressed: _openComposer,
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.campaign_rounded),
-              label: const Text('تبليغ جديد'),
-            )
-          : null,
-      body: items.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Text(
-                  'لا توجد تبليغات في هذه القناة حالياً.\nعند وصول أي تبليغ سيُحفظ تلقائياً لتصفحه بدون إنترنت.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-                ),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _sync,
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final acked = widget.repo.ackedIds.contains(item.id);
-                  return Card(
-                    elevation: item.isUrgent ? 3 : 1,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    color: item.isUrgent ? AppColors.urgentBg : Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: item.isUrgent
-                            ? AppColors.urgent
-                            : const Color(0xFFE0E7EC),
-                        width: item.isUrgent ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${item.senderName} (${_roleArabic(item.senderRole)})',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: AppColors.textDark,
-                                  ),
-                                ),
-                              ),
-                              if (item.isUrgent)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.urgent,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'عاجل',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_formatArabicTime(item.createdAtIso)}  •  ${item.source == "sms" ? "📩 عبر SMS" : item.source == "online" ? "🌐 إنترنت" : "💾 محلي"}  •  #${item.id}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                          const Divider(height: 18),
-                          SelectableText(
-                            item.body,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              height: 1.5,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              ActionChip(
-                                avatar: Icon(
-                                  acked
-                                      ? Icons.check_circle
-                                      : Icons.check_circle_outline,
-                                  size: 18,
-                                  color: acked
-                                      ? AppColors.success
-                                      : AppColors.primary,
-                                ),
-                                label: Text(
-                                  acked
-                                      ? 'تم الاستلام (${item.ackCount})'
-                                      : 'تم الاستلام ✅ (${item.ackCount})',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: acked
-                                        ? AppColors.success
-                                        : AppColors.primary,
-                                  ),
-                                ),
-                                onPressed: () async {
-                                  await widget.repo
-                                      .acknowledgeAnnouncement(item.id);
-                                  if (mounted) setState(() {});
-                                },
-                              ),
-                              ActionChip(
-                                avatar:
-                                    const Icon(Icons.sms_outlined, size: 17),
-                                label: const Text(
-                                  'تحويل SMS',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                onPressed: () async {
-                                  await openNativeSms(body: item.toSmsFormat());
-                                },
-                              ),
-                              if (canPost &&
-                                  item.source != 'online' &&
-                                  widget.repo.isCloudConfigured)
-                                ActionChip(
-                                  avatar: const Icon(
-                                    Icons.cloud_upload_outlined,
-                                    size: 17,
-                                    color: AppColors.primary,
-                                  ),
-                                  label: const Text(
-                                    'رفع للنت 🌐',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                  onPressed: () async {
-                                    final ok = await widget.repo.addAnnouncement(
-                                      item,
-                                      tryUploadOnline: true,
-                                    );
-                                    if (mounted) {
-                                      setState(() {});
-                                      _showSnack(
-                                        ok
-                                            ? 'تم رفع التبليغ لكل الطلاب عبر النت 🌐'
-                                            : 'تعذر الرفع — تأكد من الإنترنت',
-                                      );
-                                    }
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-    );
-  }
-}
-```[span_7](start_span)[span_7](end_span)
-
-### بعد ما تدوس Commit changes:
-1. اضغط على كلمة **More** الموجودة بأعلى الشاشة يمين `Pull requests`[span_8](start_span)[span_8](end_span) واختر **Actions**.
-2. راح تشوف عملية البناء بدأت تشتغل تلقائياً للأندرويد والآيفون! انتظر 5 إلى 7 دقائق وصورلي الشاشة من تخلص (أو لو طلع أي شي) حتى نحمّل الملفين ونربط قاعدة بيانات **Supabase** سوا.
+            child: Col
