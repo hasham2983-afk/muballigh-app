@@ -1,0 +1,130 @@
+name: Build Muballigh (Android APK + iOS IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build_android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android project & copy app source
+        run: |
+          flutter create --platforms=android --org com.muballigh.app --project-name muballigh .
+          cp -f app_src/pubspec.yaml ./pubspec.yaml
+          rm -rf lib test
+          cp -r app_src/lib ./lib
+
+      - name: Configure Android Manifest (Arabic Name, Internet, SMS)
+        run: |
+          python3 - << 'EOF'
+          import pathlib
+          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          txt = p.read_text(encoding="utf-8")
+          txt = txt.replace('android:label="muballigh"', 'android:label="مُبلّغ"')
+          if 'android.permission.INTERNET' not in txt:
+              txt = txt.replace(
+                  '<application',
+                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <application',
+                  1
+              )
+          sms_intent = (
+              '        <intent>\n'
+              '            <action android:name="android.intent.action.VIEW" />\n'
+              '            <data android:scheme="sms" />\n'
+              '        </intent>'
+          )
+          if 'android:scheme="sms"' not in txt:
+              if '</queries>' in txt:
+                  txt = txt.replace('</queries>', sms_intent + '\n    </queries>', 1)
+              else:
+                  txt = txt.replace('</manifest>', f'    <queries>\n{sms_intent}\n    </queries>\n</manifest>', 1)
+          p.write_text(txt, encoding="utf-8")
+          print("AndroidManifest.xml configured successfully.")
+          EOF
+
+      - name: Get dependencies & Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk Muballigh-Android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Muballigh-Android-APK
+          path: Muballigh-Android.apk
+
+  build_ios_ipa:
+    name: Build iOS Unsigned IPA (For Sideloading / Certificates)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate iOS project & copy app source
+        run: |
+          flutter create --platforms=ios --org com.muballigh.app --project-name muballigh .
+          cp -f app_src/pubspec.yaml ./pubspec.yaml
+          rm -rf lib test
+          cp -r app_src/lib ./lib
+
+      - name: Configure iOS Info.plist (Arabic Name & SMS Scheme)
+        run: |
+          python3 - << 'EOF'
+          import plistlib, pathlib
+          p = pathlib.Path("ios/Runner/Info.plist")
+          with p.open("rb") as f:
+              pl = plistlib.load(f)
+          pl["CFBundleDisplayName"] = "مُبلّغ"
+          pl["CFBundleName"] = "مُبلّغ"
+          schemes = list(pl.get("LSApplicationQueriesSchemes", []))
+          for s in ["sms", "tel"]:
+              if s not in schemes:
+                  schemes.append(s)
+          pl["LSApplicationQueriesSchemes"] = schemes
+          with p.open("wb") as f:
+              plistlib.dump(pl, f)
+          print("iOS Info.plist configured successfully.")
+          EOF
+
+      - name: Get dependencies & Build Unsigned iOS App
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -r -q Muballigh-iOS-Unsigned.ipa Payload
+          ls -lh Muballigh-iOS-Unsigned.ipa
+
+      - name: Upload iOS Unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Muballigh-iOS-IPA
+          path: Muballigh-iOS-Unsigned.ipa
