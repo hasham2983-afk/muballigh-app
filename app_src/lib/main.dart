@@ -6,8 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const String kDefaultSupabaseUrl = 'YOUR_SUPABASE_URL';
-const String kDefaultSupabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
+const String kDefaultSupabaseUrl = 'https://unzdtbvojistsgseyyck.supabase.co';
+const String kDefaultSupabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVuemR0YnZvamlzdHNnc2V5eWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NTI0NTEsImV4cCI6MjExMzEyODQ1MX0.Bvp6Ktacj85dp7EX4rbP35jghXxAM2lTD84tnaRnznk';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
